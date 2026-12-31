@@ -1,0 +1,2 @@
+rootProject.name = "MindMaze"
+include ':app'

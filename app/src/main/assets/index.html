@@ -1,0 +1,346 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>MindMaze</title>
+<style>
+  :root {
+    --bg: #000000;
+    --card: #12121a;
+    --accent: #00e5a0;
+    --accent2: #6c5ce7;
+    --text: #f5f5f7;
+    --muted: #8a8a9e;
+    --danger: #ff4d6d;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; user-select: none; -webkit-tap-highlight-color: transparent; }
+  body { background: var(--bg); color: var(--text); font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; min-height: 100vh; display: flex; flex-direction: column; }
+  header { padding: 18px 20px; display: flex; justify-content: space-between; align-items: center; border-bottom: 1px solid #1e1e2c; }
+  header h1 { font-size: 22px; letter-spacing: 0.5px; }
+  header span { color: var(--accent); }
+  .back-btn { background: #1c1c28; color: var(--text); border: none; padding: 8px 14px; border-radius: 10px; font-size: 14px; display: none; }
+  .screen { padding: 20px; flex: 1; display: none; flex-direction: column; gap: 16px; }
+  .screen.active { display: flex; }
+  .stats-bar { display: flex; justify-content: space-between; background: var(--card); padding: 12px 16px; border-radius: 14px; font-size: 14px; border: 1px solid #1f1f2e; }
+  .stats-bar b { color: var(--accent); }
+  .grid-menu { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; margin-top: 6px; }
+  .game-card { background: var(--card); border: 1px solid #222233; border-radius: 18px; padding: 20px 14px; text-align: center; cursor: pointer; transition: transform 0.15s; }
+  .game-card:active { transform: scale(0.96); }
+  .game-icon { font-size: 36px; margin-bottom: 10px; }
+  .game-card h3 { font-size: 16px; margin-bottom: 4px; }
+  .game-card p { font-size: 12px; color: var(--muted); }
+  .board { display: grid; gap: 8px; margin: 10px auto; width: 100%; max-width: 340px; }
+  .tile { background: #1c1c2e; border-radius: 12px; aspect-ratio: 1; display: flex; align-items: center; justify-content: center; font-size: 22px; font-weight: 700; color: var(--text); border: 1px solid #2a2a40; cursor: pointer; }
+  .tile.empty { background: transparent; border: none; }
+  .tile.matched { background: #0e3d2f; border-color: var(--accent); color: var(--accent); }
+  .btn-primary { background: var(--accent); color: #000; border: none; padding: 14px; border-radius: 12px; font-weight: 700; font-size: 15px; width: 100%; margin-top: auto; }
+  .quiz-box { background: var(--card); padding: 20px; border-radius: 16px; border: 1px solid #222233; }
+  .quiz-q { font-size: 18px; line-height: 1.4; margin-bottom: 16px; }
+  .quiz-opt { background: #1c1c2b; border: 1px solid #2b2b3f; color: var(--text); padding: 13px 16px; border-radius: 12px; margin-bottom: 10px; width: 100%; text-align: left; font-size: 15px; }
+  .modal-overlay { position: fixed; inset: 0; background: rgba(0,0,0,0.85); display: none; align-items: center; justify-content: center; padding: 20px; z-index: 99; }
+  .modal { background: #161622; border: 1px solid #2c2c42; padding: 24px; border-radius: 20px; width: 100%; max-width: 320px; text-align: center; }
+  .modal h2 { color: var(--accent); margin-bottom: 8px; }
+  .modal p { color: var(--muted); margin-bottom: 20px; font-size: 14px; }
+</style>
+</head>
+<body>
+
+<header>
+  <h1>Mind<span>Maze</span></h1>
+  <button class="back-btn" id="backBtn" onclick="goHome()">← Home</button>
+</header>
+
+<div class="screen active" id="homeScreen">
+  <div class="stats-bar">
+    <div>Total Stars: <b id="totalStars">0</b></div>
+    <div>Levels Done: <b id="totalLevels">0</b></div>
+  </div>
+  <div class="grid-menu">
+    <div class="game-card" onclick="openSlide()">
+      <div class="game-icon">🧩</div>
+      <h3>Slide Puzzle</h3>
+      <p id="slideLvlText">Level 1 • 3x3</p>
+    </div>
+    <div class="game-card" onclick="openMemory()">
+      <div class="game-icon">🃏</div>
+      <h3>Memory Flip</h3>
+      <p id="memLvlText">Level 1 • 6 Cards</p>
+    </div>
+    <div class="game-card" onclick="openQuiz()">
+      <div class="game-icon">🧠</div>
+      <h3>Brain Test</h3>
+      <p id="quizLvlText">Level 1 • IQ Riddles</p>
+    </div>
+    <div class="game-card" onclick="open2048()">
+      <div class="game-icon">🔢</div>
+      <h3>2048 Logic</h3>
+      <p id="g2048Best">Best: 0</p>
+    </div>
+  </div>
+</div>
+
+<div class="screen" id="slideScreen">
+  <div class="stats-bar">
+    <div>Level: <b id="sLvl">1</b></div>
+    <div>Moves: <b id="sMoves">0</b></div>
+  </div>
+  <div class="board" id="slideBoard"></div>
+  <button class="btn-primary" onclick="initSlide()">Shuffle / Restart</button>
+</div>
+
+<div class="screen" id="memoryScreen">
+  <div class="stats-bar">
+    <div>Level: <b id="mLvl">1</b></div>
+    <div>Moves: <b id="mMoves">0</b></div>
+  </div>
+  <div class="board" id="memoryBoard"></div>
+  <button class="btn-primary" onclick="initMemory()">Restart Level</button>
+</div>
+
+<div class="screen" id="quizScreen">
+  <div class="stats-bar">
+    <div>Level: <b id="qLvl">1</b> / 5</div>
+    <div>Score: <b id="qScore">0</b></div>
+  </div>
+  <div class="quiz-box">
+    <div class="quiz-q" id="quizQ"></div>
+    <div id="quizOpts"></div>
+  </div>
+</div>
+
+<div class="screen" id="g2048Screen">
+  <div class="stats-bar">
+    <div>Score: <b id="sc2048">0</b></div>
+    <div>Best: <b id="bs2048">0</b></div>
+  </div>
+  <div class="board" id="board2048" style="grid-template-columns: repeat(4, 1fr);"></div>
+  <div style="display:grid; grid-template-columns:repeat(3,1fr); gap:8px; max-width:220px; margin:10px auto;">
+    <div></div><button class="tile" onclick="move2048('up')">↑</button><div></div>
+    <button class="tile" onclick="move2048('left')">←</button><button class="tile" onclick="move2048('down')">↓</button><button class="tile" onclick="move2048('right')">→</button>
+  </div>
+  <button class="btn-primary" onclick="init2048()">New Game</button>
+</div>
+
+<div class="modal-overlay" id="modal">
+  <div class="modal">
+    <h2 id="mTitle">Level Clear!</h2>
+    <p id="mMsg">Awesome job!</p>
+    <button class="btn-primary" id="mBtn" onclick="closeModal()">Continue</button>
+  </div>
+</div>
+
+<script>
+let state = JSON.parse(localStorage.getItem('mindmaze_state')) || {
+  stars: 0, slideLvl: 1, memLvl: 1, quizLvl: 1, best2048: 0
+};
+function save() {
+  localStorage.setItem('mindmaze_state', JSON.stringify(state));
+  document.getElementById('totalStars').innerText = state.stars;
+  document.getElementById('totalLevels').innerText = (state.slideLvl - 1) + (state.memLvl - 1) + (state.quizLvl - 1);
+  document.getElementById('slideLvlText').innerText = `Level ${state.slideLvl} • ${state.slideLvl > 2 ? '4x4' : '3x3'}`;
+  document.getElementById('memLvlText').innerText = `Level ${state.memLvl} • Pairs: ${Math.min(state.memLvl + 2, 8)}`;
+  document.getElementById('quizLvlText').innerText = `Level ${state.quizLvl} • IQ Riddles`;
+  document.getElementById('g2048Best').innerText = `Best: ${state.best2048}`;
+}
+save();
+
+function showScreen(id) {
+  document.querySelectorAll('.screen').forEach(s => s.classList.remove('active'));
+  document.getElementById(id).classList.add('active');
+  document.getElementById('backBtn').style.display = id === 'homeScreen' ? 'none' : 'block';
+}
+function goHome() { save(); showScreen('homeScreen'); }
+
+let modalAction = null;
+function showModal(title, msg, btnText, cb) {
+  document.getElementById('mTitle').innerText = title;
+  document.getElementById('mMsg').innerText = msg;
+  document.getElementById('mBtn').innerText = btnText;
+  modalAction = cb;
+  document.getElementById('modal').style.display = 'flex';
+}
+function closeModal() {
+  document.getElementById('modal').style.display = 'none';
+  if (modalAction) modalAction();
+}
+
+let sSize = 3, sArr = [], sMoves = 0;
+function openSlide() { showScreen('slideScreen'); initSlide(); }
+function initSlide() {
+  sSize = state.slideLvl > 2 ? 4 : 3;
+  sMoves = 0;
+  document.getElementById('sLvl').innerText = state.slideLvl;
+  document.getElementById('sMoves').innerText = sMoves;
+  sArr = Array.from({length: sSize*sSize - 1}, (_, i) => i + 1);
+  sArr.push(0);
+  for (let i = 0; i < sSize * 30; i++) {
+    let empty = sArr.indexOf(0);
+    let neighbors = getNeighbors(empty);
+    let pick = neighbors[Math.floor(Math.random() * neighbors.length)];
+    [sArr[empty], sArr[pick]] = [sArr[pick], sArr[empty]];
+  }
+  renderSlide();
+}
+function getNeighbors(idx) {
+  let r = Math.floor(idx / sSize), c = idx % sSize, res = [];
+  if (r > 0) res.push(idx - sSize);
+  if (r < sSize - 1) res.push(idx + sSize);
+  if (c > 0) res.push(idx - 1);
+  if (c < sSize - 1) res.push(idx + 1);
+  return res;
+}
+function renderSlide() {
+  const b = document.getElementById('slideBoard');
+  b.style.gridTemplateColumns = `repeat(${sSize}, 1fr)`;
+  b.innerHTML = '';
+  sArr.forEach((v, i) => {
+    let d = document.createElement('div');
+    d.className = v === 0 ? 'tile empty' : 'tile';
+    d.innerText = v === 0 ? '' : v;
+    d.onclick = () => moveSlide(i);
+    b.appendChild(d);
+  });
+}
+function moveSlide(i) {
+  let empty = sArr.indexOf(0);
+  if (getNeighbors(empty).includes(i)) {
+    [sArr[empty], sArr[i]] = [sArr[i], sArr[empty]];
+    sMoves++;
+    document.getElementById('sMoves').innerText = sMoves;
+    renderSlide();
+    if (sArr.slice(0, -1).every((v, idx) => v === idx + 1)) {
+      state.slideLvl++; state.stars += 3; save();
+      showModal('Solved!', `Level clear in ${sMoves} moves!`, 'Next Level', initSlide);
+    }
+  }
+}
+
+const emojis = ['🔥','⚡','🎯','🚀','💎','🌙','🎵','👑'];
+let mCards = [], mOpen = [], mMatched = 0, mMoves = 0;
+function openMemory() { showScreen('memoryScreen'); initMemory(); }
+function initMemory() {
+  let pairs = Math.min(state.memLvl + 2, 8);
+  let pool = emojis.slice(0, pairs);
+  mCards = [...pool, ...pool].sort(() => Math.random() - 0.5);
+  mOpen = []; mMatched = 0; mMoves = 0;
+  document.getElementById('mLvl').innerText = state.memLvl;
+  document.getElementById('mMoves').innerText = mMoves;
+  const b = document.getElementById('memoryBoard');
+  b.style.gridTemplateColumns = pairs <= 4 ? 'repeat(3, 1fr)' : 'repeat(4, 1fr)';
+  b.innerHTML = '';
+  mCards.forEach((em, idx) => {
+    let d = document.createElement('div');
+    d.className = 'tile';
+    d.innerText = '?';
+    d.onclick = () => flipCard(d, idx, pairs);
+    b.appendChild(d);
+  });
+}
+function flipCard(el, idx, pairs) {
+  if (mOpen.length === 2 || el.classList.contains('matched') || mOpen.some(x => x.idx === idx)) return;
+  el.innerText = mCards[idx];
+  mOpen.push({el, idx});
+  if (mOpen.length === 2) {
+    mMoves++;
+    document.getElementById('mMoves').innerText = mMoves;
+    if (mCards[mOpen[0].idx] === mCards[mOpen[1].idx]) {
+      mOpen[0].el.classList.add('matched'); mOpen[1].el.classList.add('matched');
+      mOpen = []; mMatched++;
+      if (mMatched === pairs) {
+        state.memLvl++; state.stars += 3; save();
+        showModal('Awesome Memory!', `Cleared in ${mMoves} moves.`, 'Next Level', initMemory);
+      }
+    } else {
+      setTimeout(() => {
+        mOpen[0].el.innerText = '?'; mOpen[1].el.innerText = '?'; mOpen = [];
+      }, 600);
+    }
+  }
+}
+
+const riddles = [
+  { q: "Agar 2 + 2 = 4 hai, toh ek mahine me 28 din kitne mahino me aate hain?", opts: ["1 (Sirf Feb)", "12 (Sabhi)", "6", "4"], ans: 1 },
+  { q: "Aap race me daud rahe hain. Aapne 2nd place wale ko cross kiya. Ab aap kis place par hain?", opts: ["1st Place", "2nd Place", "3rd Place", "Last"], ans: 1 },
+  { q: "Aisi kaunsi cheez hai jo badhti toh hai par kabhi ghat'ti nahi?", opts: ["Paisa", "Umar (Age)", "Speed", "Temperature"], ans: 1 },
+  { q: "Kisi aise room me light nahi hai, aapke paas matchstick hai. Pehle kya jalayenge: candle, lamp ya stove?", opts: ["Candle", "Lamp", "Matchstick", "Stove"], ans: 2 },
+  { q: "3 cats 3 minute me 3 chuhe pakadti hain. 100 cats ko 100 chuhe pakadne me kitna time lagega?", opts: ["100 min", "3 min", "30 min", "1 min"], ans: 1 }
+];
+let qIdx = 0;
+function openQuiz() { qIdx = (state.quizLvl - 1) % riddles.length; showScreen('quizScreen'); renderQuiz(); }
+function renderQuiz() {
+  let r = riddles[qIdx];
+  document.getElementById('qLvl').innerText = qIdx + 1;
+  document.getElementById('qScore').innerText = state.stars;
+  document.getElementById('quizQ').innerText = r.q;
+  const opts = document.getElementById('quizOpts');
+  opts.innerHTML = '';
+  r.opts.forEach((o, i) => {
+    let btn = document.createElement('button');
+    btn.className = 'quiz-opt';
+    btn.innerText = o;
+    btn.onclick = () => {
+      if (i === r.ans) {
+        state.stars += 2; state.quizLvl++; save();
+        qIdx = (qIdx + 1) % riddles.length;
+        showModal('Sahi Jawab! 🎉', 'Dimaag tez chal raha hai!', 'Next Riddle', renderQuiz);
+      } else {
+        showModal('Galat!', 'Thoda aur socho aur dobara try karo.', 'Retry', null);
+      }
+    };
+    opts.appendChild(btn);
+  });
+}
+
+let g2 = [], sc2 = 0;
+function open2048() { showScreen('g2048Screen'); init2048(); }
+function init2048() {
+  g2 = Array(16).fill(0); sc2 = 0;
+  addTile2048(); addTile2048(); render2048();
+}
+function addTile2048() {
+  let empty = g2.map((v,i) => v===0 ? i : -1).filter(i => i!==-1);
+  if (empty.length) g2[empty[Math.floor(Math.random()*empty.length)]] = Math.random() < 0.9 ? 2 : 4;
+}
+function render2048() {
+  document.getElementById('sc2048').innerText = sc2;
+  document.getElementById('bs2048').innerText = state.best2048;
+  const b = document.getElementById('board2048');
+  b.innerHTML = '';
+  g2.forEach(v => {
+    let d = document.createElement('div');
+    d.className = 'tile';
+    d.innerText = v || '';
+    if (v >= 8) d.style.background = '#2d2459';
+    if (v >= 32) d.style.background = '#6c5ce7';
+    if (v >= 128) { d.style.background = '#00e5a0'; d.style.color = '#000'; }
+    b.appendChild(d);
+  });
+}
+function slideRow(row) {
+  let arr = row.filter(x => x);
+  for (let i = 0; i < arr.length - 1; i++) {
+    if (arr[i] === arr[i+1]) { arr[i] *= 2; sc2 += arr[i]; arr[i+1] = 0; }
+  }
+  arr = arr.filter(x => x);
+  while (arr.length < 4) arr.push(0);
+  return arr;
+}
+function move2048(dir) {
+  let old = g2.join(',');
+  for (let i = 0; i < 4; i++) {
+    let row;
+    if (dir === 'left') { row = slideRow(g2.slice(i*4, i*4+4)); for (let j=0;j<4;j++) g2[i*4+j]=row[j]; }
+    if (dir === 'right') { row = slideRow(g2.slice(i*4, i*4+4).reverse()).reverse(); for (let j=0;j<4;j++) g2[i*4+j]=row[j]; }
+    if (dir === 'up') { row = slideRow([g2[i],g2[i+4],g2[i+8],g2[i+12]]); for (let j=0;j<4;j++) g2[i+j*4]=row[j]; }
+    if (dir === 'down') { row = slideRow([g2[i+12],g2[i+8],g2[i+4],g2[i]]).reverse(); for (let j=0;j<4;j++) g2[i+j*4]=row[j]; }
+  }
+  if (old !== g2.join(',')) {
+    addTile2048();
+    if (sc2 > state.best2048) { state.best2048 = sc2; save(); }
+    render2048();
+  }
+}
+</script>
+</body>
+</html>
